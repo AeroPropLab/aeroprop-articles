@@ -1,0 +1,69 @@
+name: Publish GEO Article
+
+on:
+  repository_dispatch:
+    types: [publish_geo]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Write Markdown post and update index
+        env:
+          ARTICLE_MD: ${{ github.event.client_payload.markdown }}
+          ARTICLE_SUMMARY: ${{ github.event.client_payload.summary }}
+        run: |
+          python3 - <<'PY'
+          import os, re, datetime, pathlib
+
+          md = (os.environ.get("ARTICLE_MD") or "").strip()
+          summary = (os.environ.get("ARTICLE_SUMMARY") or "AeroPropLab Engineering Note").strip()
+          if not md:
+              raise SystemExit("Empty markdown payload")
+
+          m = re.search(r"^#\s+(.+)$", md, re.M)
+          title = (m.group(1).strip() if m else summary).replace('"', "'")[:120]
+          slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "engineering-note"
+          today = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+          ts = datetime.datetime.utcnow().strftime("%H%M%S")
+
+          posts_dir = pathlib.Path("posts")
+          posts_dir.mkdir(exist_ok=True)
+          filename = f"{today}-{slug}-{ts}.md"
+          post_path = posts_dir / filename
+
+          front_matter = f'---\nlayout: default\ntitle: "{title}"\ndate: {today}\n---\n\n'
+          post_path.write_text(front_matter + md + "\n", encoding="utf-8")
+
+          index_path = pathlib.Path("index.md")
+          entry = f"- [{today} - {title}](posts/{filename.replace('.md', '.html')})\n"
+          if index_path.exists():
+              old = index_path.read_text(encoding="utf-8")
+              if entry not in old:
+                  lines = old.splitlines(True)
+                  insert_at = next((i + 1 for i, l in enumerate(lines) if l.startswith("## Articles")), len(lines))
+                  lines.insert(insert_at, entry)
+                  index_path.write_text("".join(lines), encoding="utf-8")
+          else:
+              index_path.write_text(
+                  "---\nlayout: default\ntitle: AeroPropLab Technical Notes\n---\n\n"
+                  "# AeroPropLab Technical Notes\n\n"
+                  "## Articles\n" + entry,
+                  encoding="utf-8",
+              )
+          print(f"Published: {post_path}")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "aeroproplab-bot"
+          git config user.email "bot@aeroproplab.github.io"
+          git add posts/ index.md
+          git commit -m "publish(geo): add article via QShip" || echo "No changes"
+          git push
