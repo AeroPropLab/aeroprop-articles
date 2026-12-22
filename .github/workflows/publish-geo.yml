@@ -114,6 +114,7 @@ jobs:
           PUBLISHED_URL: ${{ steps.write_post.outputs.published_url }}
           ADMIN_URL: ${{ steps.write_post.outputs.admin_url }}
           EXCERPT: ${{ steps.write_post.outputs.excerpt }}
+          ARTICLE_MD: ${{ github.event.client_payload.markdown }}
           PUBLISHED_AT: ${{ steps.write_post.outputs.published_at }}
         run: |
           python3 - <<'PY'
@@ -145,6 +146,7 @@ jobs:
               "published_url": os.environ.get("PUBLISHED_URL") or "",
               "admin_url": os.environ.get("ADMIN_URL") or "",
               "excerpt": os.environ.get("EXCERPT") or "",
+              "content_markdown": (os.environ.get("ARTICLE_MD") or "")[:150000],
               "published_at": os.environ.get("PUBLISHED_AT") or "",
               "metadata": {
                   "repo": "AeroPropLab/aeroprop-articles",
