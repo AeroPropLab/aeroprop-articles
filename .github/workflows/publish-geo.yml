@@ -15,6 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Write Markdown post and update index
+        id: write_post
         env:
           ARTICLE_MD: ${{ github.event.client_payload.markdown }}
           ARTICLE_SUMMARY: ${{ github.event.client_payload.summary }}
@@ -30,19 +31,22 @@ jobs:
           m = re.search(r"^#\s+(.+)$", md, re.M)
           title = (m.group(1).strip() if m else summary).replace('"', "'")[:120]
           slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "engineering-note"
-          today = datetime.datetime.utcnow().strftime("%Y-%m-%d")
-          ts = datetime.datetime.utcnow().strftime("%H%M%S")
+          now_utc = datetime.datetime.now(datetime.timezone.utc)
+          today = now_utc.strftime("%Y-%m-%d")
+          ts = now_utc.strftime("%H%M%S")
+          published_at = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
           posts_dir = pathlib.Path("posts")
           posts_dir.mkdir(exist_ok=True)
           filename = f"{today}-{slug}-{ts}.md"
           post_path = posts_dir / filename
+          html_name = filename.replace(".md", ".html")
 
           front_matter = f'---\nlayout: default\ntitle: "{title}"\ndate: {today}\n---\n\n'
           post_path.write_text(front_matter + md + "\n", encoding="utf-8")
 
           index_path = pathlib.Path("index.md")
-          entry = f"- [{today} - {title}](posts/{filename.replace('.md', '.html')})\n"
+          entry = f"- [{today} - {title}](posts/{html_name})\n"
           if index_path.exists():
               old = index_path.read_text(encoding="utf-8")
               if entry not in old:
@@ -57,7 +61,35 @@ jobs:
                   "## Articles\n" + entry,
                   encoding="utf-8",
               )
-          print(f"Published: {post_path}")
+
+          first_para = next(
+              (
+                  b.strip()
+                  for b in re.split(r"\r?\n\r?\n", md)
+                  if b.strip() and not b.strip().startswith(("#", "!", "|", ">", "---"))
+              ),
+              summary,
+          )
+          excerpt = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", first_para)
+          excerpt = re.sub(r"[*_`]", "", excerpt)
+          excerpt = re.sub(r"\s+", " ", excerpt).strip()[:600]
+
+          published_url = f"https://aeroproplab.github.io/aeroprop-articles/posts/{html_name}"
+          admin_url = f"https://github.com/AeroPropLab/aeroprop-articles/blob/main/posts/{filename}"
+
+          gh_out = os.environ.get("GITHUB_OUTPUT")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  def emit(k, v):
+                      fh.write(f"{k}<<__EOF__\n{v}\n__EOF__\n")
+                  emit("title", title)
+                  emit("post_filename", filename)
+                  emit("published_url", published_url)
+                  emit("admin_url", admin_url)
+                  emit("excerpt", excerpt)
+                  emit("published_at", published_at)
+
+          print(f"Published: {post_path} -> {published_url}")
           PY
 
       - name: Commit and push
@@ -67,3 +99,75 @@ jobs:
           git add posts/ index.md
           git commit -m "publish(geo): add article via QShip" || echo "No changes"
           git push
+
+      - name: Callback QShip v2 Artifacts Ledger
+        if: ${{ secrets.QSHIP_V2_URL != '' && secrets.QSHIP_V2_TOKEN != '' }}
+        env:
+          QSHIP_V2_URL: ${{ secrets.QSHIP_V2_URL }}
+          QSHIP_V2_TOKEN: ${{ secrets.QSHIP_V2_TOKEN }}
+          THREAD_ID: ${{ github.event.client_payload.thread_id }}
+          TASK_ID: ${{ github.event.client_payload.task_id }}
+          NODE_ID: ${{ github.event.client_payload.node_id }}
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+          BATCH_KEY: ${{ github.event.client_payload.batch_key }}
+          TITLE: ${{ steps.write_post.outputs.title }}
+          POST_FILENAME: ${{ steps.write_post.outputs.post_filename }}
+          PUBLISHED_URL: ${{ steps.write_post.outputs.published_url }}
+          ADMIN_URL: ${{ steps.write_post.outputs.admin_url }}
+          EXCERPT: ${{ steps.write_post.outputs.excerpt }}
+          PUBLISHED_AT: ${{ steps.write_post.outputs.published_at }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          base_url = (os.environ.get("QSHIP_V2_URL") or "").rstrip("/")
+          token = (os.environ.get("QSHIP_V2_TOKEN") or "").strip()
+          thread_id = (os.environ.get("THREAD_ID") or "").strip() or "thr_66d3c3e28c84433cb3fe07c71fe70de5"
+          raw_task = (os.environ.get("TASK_ID") or "").strip()
+          task_id = int(raw_task) if raw_task.isdigit() else 203
+          node_id = (os.environ.get("NODE_ID") or "").strip() or "g5"
+          run_id = (os.environ.get("RUN_ID") or "").strip()
+          batch_key = (os.environ.get("BATCH_KEY") or "").strip()
+          filename = (os.environ.get("POST_FILENAME") or "").strip()
+
+          payload = {
+              "thread_id": thread_id,
+              "task_id": task_id,
+              "node_id": node_id,
+              "run_id": run_id,
+              "batch_key": batch_key,
+              "channel": "github",
+              "title": os.environ.get("TITLE") or filename,
+              "status": "published",
+              "external_id": f"posts/{filename}",
+              "published_url": os.environ.get("PUBLISHED_URL") or "",
+              "admin_url": os.environ.get("ADMIN_URL") or "",
+              "excerpt": os.environ.get("EXCERPT") or "",
+              "published_at": os.environ.get("PUBLISHED_AT") or "",
+              "metadata": {
+                  "repo": "AeroPropLab/aeroprop-articles",
+                  "pages_site": "aeroproplab.github.io",
+                  "callback_source": "github_actions_publish_geo",
+              },
+          }
+
+          req = urllib.request.Request(
+              f"{base_url}/api/v1/v2/runner/artifacts",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json",
+                  "User-Agent": "AeroPropLab-PublishGeo-Callback/1.0",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  body = resp.read().decode("utf-8", errors="replace")
+                  print(f"Callback HTTP {resp.status}: {body[:500]}")
+                  if resp.status < 200 or resp.status >= 300:
+                      raise SystemExit(f"Unexpected status: {resp.status}")
+          except urllib.error.HTTPError as e:
+              err_body = e.read().decode("utf-8", errors="replace")
+              raise SystemExit(f"Callback HTTP {e.code}: {err_body[:500]}")
+          PY
