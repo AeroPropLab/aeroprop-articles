@@ -101,7 +101,6 @@ jobs:
           git push
 
       - name: Callback QShip v2 Artifacts Ledger
-        if: ${{ secrets.QSHIP_V2_URL != '' && secrets.QSHIP_V2_TOKEN != '' }}
         env:
           QSHIP_V2_URL: ${{ secrets.QSHIP_V2_URL }}
           QSHIP_V2_TOKEN: ${{ secrets.QSHIP_V2_TOKEN }}
@@ -122,6 +121,9 @@ jobs:
 
           base_url = (os.environ.get("QSHIP_V2_URL") or "").rstrip("/")
           token = (os.environ.get("QSHIP_V2_TOKEN") or "").strip()
+          if not base_url or not token:
+              print("Skipping QShip v2 callback: QSHIP_V2_URL or QSHIP_V2_TOKEN secret not set.")
+              raise SystemExit(0)
           thread_id = (os.environ.get("THREAD_ID") or "").strip() or "thr_66d3c3e28c84433cb3fe07c71fe70de5"
           raw_task = (os.environ.get("TASK_ID") or "").strip()
           task_id = int(raw_task) if raw_task.isdigit() else 203
