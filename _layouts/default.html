@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% assign page_title = page.title | default: site.title %}
+  {% assign pub_iso = page.date | date: '%Y-%m-%d' %}
+  {% assign pub_display = page.date | date: '%b %-d, %Y' %}
+  {% if pub_iso == blank %}
+    {% assign pub_iso = page.name | slice: 0, 10 %}
+    {% assign pub_display = pub_iso %}
+  {% endif %}
+  {% assign raw_md = page.content | default: '' %}
+  {% assign title_lc = page_title | downcase %}
+  {% assign cat_key = 'field' %}
+  {% assign cat_label = 'Field Notes' %}
+  {% if title_lc contains 'powertrain' or title_lc contains 'propeller' or title_lc contains 'rotor' or title_lc contains 'motor' or title_lc contains 'blade' %}
+    {% assign cat_key = 'powertrains' %}
+    {% assign cat_label = 'Powertrains' %}
+  {% elsif title_lc contains 'thermal' or title_lc contains 'charging' or title_lc contains 'energy' or title_lc contains 'battery' or title_lc contains 'cell' %}
+    {% assign cat_key = 'thermal' %}
+    {% assign cat_label = 'Thermal & Battery' %}
+  {% endif %}
+  {% assign cover_url = '' %}
+  {% if raw_md contains '![' and raw_md contains '](' %}
+    {% assign img_parts = raw_md | split: '![' %}
+    {% if img_parts.size > 1 %}
+      {% assign after_bang = img_parts[1] | split: '](' %}
+      {% if after_bang.size > 1 %}
+        {% assign candidate = after_bang[1] | split: ')' | first | strip %}
+        {% if candidate contains 'http' %}{% assign cover_url = candidate %}{% endif %}
+      {% endif %}
+    {% endif %}
+  {% elsif raw_md contains '<img ' %}
+    {% assign img_tags = raw_md | split: 'src="' %}
+    {% if img_tags.size > 1 %}
+      {% assign candidate = img_tags[1] | split: '"' | first | strip %}
+      {% if candidate contains 'http' %}{% assign cover_url = candidate %}{% endif %}
+    {% endif %}
+  {% endif %}
+  {% assign words = raw_md | strip_html | number_of_words %}
+  {% assign read_min = words | divided_by: 210 %}
+  {% if read_min < 2 %}{% assign read_min = 2 %}{% endif %}
+  {% assign meta_desc = page.description | default: site.description %}
+  {% if page.description == blank and raw_md != blank %}
+    {% assign meta_desc = raw_md | strip_html | replace: page_title, '' | normalize_whitespace | truncate: 160 %}
+  {% endif %}
+
+  <title>{{ page_title }} · AeroPropLab</title>
+  <meta name="description" content="{{ meta_desc | escape }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="AeroPropLab">
+  <meta property="og:title" content="{{ page_title | escape }}">
+  <meta property="og:description" content="{{ meta_desc | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  {% if cover_url != '' %}<meta property="og:image" content="{{ cover_url }}">{% endif %}
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5.5' fill='%23111827'/%3E%3Cpath d='M12 12c0-2.8 2.2-6.4 5.6-6.8.4 3.4-2.8 6.2-5.6 6.8zm0 0c0 2.8-2.2 6.4-5.6 6.8-.4-3.4 2.8-6.2 5.6-6.8z' fill='%23fff'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%233b82f6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ '/assets/css/aeroprop.css' | relative_url }}?v=20261222">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "AeroPropLab",
+        "url": "{{ '/' | absolute_url }}",
+        "sameAs": ["https://github.com/AeroPropLab"]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": {{ page_title | jsonify }},
+        "description": {{ meta_desc | jsonify }},
+        "datePublished": {{ pub_iso | jsonify }},
+        "author": { "@type": "Organization", "name": "AeroPropLab" },
+        "publisher": { "@type": "Organization", "name": "AeroPropLab" },
+        "mainEntityOfPage": { "@type": "WebPage", "@id": "{{ page.url | absolute_url }}" }{% if cover_url != '' %},
+        "image": {{ cover_url | jsonify }}{% endif %}
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "{{ '/' | absolute_url }}" },
+          { "@type": "ListItem", "position": 2, "name": {{ cat_label | jsonify }}, "item": "{{ '/' | absolute_url }}?category={{ cat_key }}#articles" },
+          { "@type": "ListItem", "position": 3, "name": {{ page_title | jsonify }}, "item": "{{ page.url | absolute_url }}" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="ap-page-article" data-baseurl="{{ site.baseurl }}">
+  {% include header.html %}
+
+  {% assign all_posts = site.pages | where_exp: "p", "p.path contains 'posts/'" | sort: "name" | reverse %}
+
+  <div class="ap-doc-shell">
+    <aside class="ap-sidebar" aria-label="Technical notes directory">
+      <div class="ap-sidebar-sticky">
+        <a class="ap-sidebar-back" href="{{ '/' | relative_url }}">← All Technical Notes</a>
+        <div class="ap-sidebar-heading">Published Notes ({{ all_posts.size }})</div>
+        <ul class="ap-sidebar-list">
+          {% for item in all_posts %}
+            {% assign item_date = item.date | date: '%Y-%m-%d' %}
+            {% if item_date == blank %}{% assign item_date = item.name | slice: 0, 10 %}{% endif %}
+            <li>
+              <a class="ap-sidebar-link{% if item.url == page.url %} is-active{% endif %}" href="{{ item.url | relative_url }}">
+                <span class="ap-sidebar-link-title">{{ item.title }}</span>
+                <span class="ap-sidebar-link-date">{{ item_date }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </aside>
+
+    <main class="ap-article-main" id="main-content">
+      <nav class="ap-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ '/' | relative_url }}">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ '/' | relative_url }}?category={{ cat_key }}#articles">{{ cat_label }}</a>
+      </nav>
+
+      <header class="ap-article-header">
+        <div class="ap-article-kicker">
+          <span class="ap-cat-tag is-{{ cat_key }}">{{ cat_label }}</span>
+        </div>
+        <h1 class="ap-article-h1">{{ page_title }}</h1>
+        <div class="ap-identity-strip">
+          <strong>AeroPropLab</strong>
+          <span>·</span>
+          <span>Industrial UAV Propulsion &amp; Powertrain Notes</span>
+          <span>·</span>
+          <time datetime="{{ pub_iso }}">{{ pub_display }}</time>
+          <span>·</span>
+          <span>~{{ read_min }} min read</span>
+        </div>
+      </header>
+
+      <details class="ap-mobile-toc" id="ap-mobile-toc" hidden>
+        <summary>On this page</summary>
+        <nav class="ap-mobile-toc-list" id="ap-mobile-toc-list" aria-label="Page outline"></nav>
+      </details>
+
+      <article class="ap-article-body" id="ap-article-body">
+        {{ content }}
+      </article>
+
+      {% assign related_count = 0 %}
+      {% capture related_html %}
+        {% for item in all_posts %}
+          {% if item.url != page.url and related_count < 2 %}
+            {% assign item_date = item.date | date: '%b %-d, %Y' %}
+            {% if item_date == blank %}{% assign item_date = item.name | slice: 0, 10 %}{% endif %}
+            <a class="ap-related-card" href="{{ item.url | relative_url }}">
+              <span class="ap-related-date">{{ item_date }}</span>
+              <span class="ap-related-title">{{ item.title }}</span>
+              <span class="ap-related-more">Read note →</span>
+            </a>
+            {% assign related_count = related_count | plus: 1 %}
+          {% endif %}
+        {% endfor %}
+      {% endcapture %}
+      {% if related_count > 0 %}
+        <section class="ap-related-sec" aria-label="Related notes">
+          <div class="ap-related-head">Continue Reading</div>
+          <div class="ap-related-grid">{{ related_html }}</div>
+        </section>
+      {% endif %}
+
+      <section class="ap-hub-card" aria-label="About AeroPropLab">
+        <div class="ap-hub-copy">
+          <h3>AeroPropLab Technical Notes</h3>
+          <p>Field-tested engineering notes on industrial UAV propulsion matching, battery thermal boundaries, and composite propeller reliability. Hardware source logs and automation updates are maintained in the organization repository.</p>
+        </div>
+        <div class="ap-hub-actions">
+          <a class="ap-btn ap-btn-primary" href="{{ '/' | relative_url }}#articles">Browse All Notes</a>
+          <a class="ap-btn ap-btn-secondary" href="https://github.com/AeroPropLab/aeroprop-articles" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+        </div>
+      </section>
+    </main>
+
+    <aside class="ap-toc" aria-label="On this page">
+      <div class="ap-toc-sticky" id="ap-toc-wrap" hidden>
+        <div class="ap-toc-title">On this page</div>
+        <nav class="ap-toc-nav" id="ap-toc-nav"></nav>
+      </div>
+    </aside>
+  </div>
+
+  <div class="ap-lightbox" id="ap-lightbox" role="dialog" aria-modal="true" aria-label="Image preview" hidden>
+    <button type="button" class="ap-lightbox-close" id="ap-lightbox-close" aria-label="Close image preview">✕</button>
+    <img id="ap-lightbox-img" src="" alt="">
+    <div class="ap-lightbox-caption" id="ap-lightbox-caption"></div>
+  </div>
+
+  {% include footer.html %}
+  <script src="{{ '/assets/js/aeroprop.js' | relative_url }}?v=20261222" defer></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 ---
-layout: default
+layout: home
 title: AeroPropLab Technical Notes
+description: Industrial UAV propulsion, powertrain engineering, thermal boundaries, and field-tested technical notes.
 ---
 
 # AeroPropLab Technical Notes

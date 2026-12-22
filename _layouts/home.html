@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ page.title | default: site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description | strip_html | escape }}">
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AeroPropLab">
+  <meta property="og:title" content="{{ page.title | default: site.title }}">
+  <meta property="og:description" content="{{ page.description | default: site.description | strip_html | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='5.5' fill='%23111827'/%3E%3Cpath d='M12 12c0-2.8 2.2-6.4 5.6-6.8.4 3.4-2.8 6.2-5.6 6.8zm0 0c0 2.8-2.2 6.4-5.6 6.8-.4-3.4 2.8-6.2 5.6-6.8z' fill='%23fff'/%3E%3Ccircle cx='12' cy='12' r='2.1' fill='%233b82f6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ '/assets/css/aeroprop.css' | relative_url }}?v=20261222">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "AeroPropLab",
+    "url": "{{ '/' | absolute_url }}",
+    "description": {{ site.description | jsonify }},
+    "sameAs": ["https://github.com/AeroPropLab"]
+  }
+  </script>
+</head>
+<body class="ap-page-home" data-baseurl="{{ site.baseurl }}">
+  {% include header.html %}
+
+  {% assign all_posts = site.pages | where_exp: "p", "p.path contains 'posts/'" | sort: "name" | reverse %}
+
+  <main class="ap-home-main" id="main-content">
+    <section class="ap-hero">
+      <div class="ap-hero-eyebrow">AeroPropLab · Engineering Log</div>
+      <h1 class="ap-hero-title">AeroPropLab Technical Notes</h1>
+      <p class="ap-hero-sub">Industrial UAV propulsion, powertrain integration, thermal boundaries, and field-tested engineering reliability.</p>
+      <div class="ap-hero-actions">
+        <a class="ap-btn ap-btn-primary" href="#articles">Browse Articles</a>
+        <a class="ap-btn ap-btn-secondary" href="https://github.com/AeroPropLab" target="_blank" rel="noopener noreferrer">GitHub Organization ↗</a>
+      </div>
+    </section>
+
+    <section class="ap-articles-sec" id="articles" aria-label="Published technical notes">
+      <div class="ap-filter-bar">
+        <div class="ap-filter-pills" id="ap-filter-pills" role="tablist" aria-label="Filter by topic">
+          <button type="button" class="ap-pill is-active" data-filter="all" role="tab" aria-selected="true">All <span class="ap-pill-count">{{ all_posts.size }}</span></button>
+          <button type="button" class="ap-pill" data-filter="powertrains" role="tab" aria-selected="false">Powertrains</button>
+          <button type="button" class="ap-pill" data-filter="thermal" role="tab" aria-selected="false">Thermal &amp; Battery</button>
+          <button type="button" class="ap-pill" data-filter="field" role="tab" aria-selected="false">Field Notes</button>
+        </div>
+        <div class="ap-inline-search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input type="search" id="ap-home-search" placeholder="Filter articles…" aria-label="Filter articles">
+        </div>
+      </div>
+
+      {% if all_posts.size > 0 %}
+        <div class="ap-card-grid" id="ap-card-grid">
+          {% for p in all_posts %}
+            {% assign raw_md = p.content %}
+            {% assign title_lc = p.title | downcase %}
+            {% assign cat_key = 'field' %}
+            {% assign cat_label = 'Field Notes' %}
+            {% if title_lc contains 'powertrain' or title_lc contains 'propeller' or title_lc contains 'rotor' or title_lc contains 'motor' or title_lc contains 'blade' %}
+              {% assign cat_key = 'powertrains' %}
+              {% assign cat_label = 'Powertrains' %}
+            {% elsif title_lc contains 'thermal' or title_lc contains 'charging' or title_lc contains 'energy' or title_lc contains 'battery' or title_lc contains 'cell' %}
+              {% assign cat_key = 'thermal' %}
+              {% assign cat_label = 'Thermal & Battery' %}
+            {% endif %}
+
+            {% assign cover_url = '' %}
+            {% if raw_md contains '![' and raw_md contains '](' %}
+              {% assign img_parts = raw_md | split: '![' %}
+              {% if img_parts.size > 1 %}
+                {% assign after_bang = img_parts[1] | split: '](' %}
+                {% if after_bang.size > 1 %}
+                  {% assign maybe_url = after_bang[1] | split: ')' | first | strip %}
+                  {% if maybe_url contains 'http' %}
+                    {% assign cover_url = maybe_url %}
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+
+            {% assign excerpt_text = '' %}
+            {% assign paras = raw_md | split: '
+' %}
+            {% for para in paras %}
+              {% assign trimmed = para | strip %}
+              {% assign first_ch = trimmed | slice: 0, 1 %}
+              {% if trimmed.size > 90 and first_ch != '#' and first_ch != '!' and first_ch != '*' and first_ch != '>' and first_ch != '|' and first_ch != '`' and first_ch != '-' and first_ch != '[' %}
+                {% assign excerpt_text = trimmed %}
+                {% break %}
+              {% endif %}
+            {% endfor %}
+            {% if excerpt_text == blank %}
+              {% assign excerpt_text = p.description | default: 'Engineering field note covering industrial UAV propulsion design, testing margins, and operational reliability.' %}
+            {% endif %}
+
+            {% assign words = raw_md | strip_html | number_of_words %}
+            {% assign read_min = words | divided_by: 210 %}
+            {% if read_min < 2 %}{% assign read_min = 2 %}{% endif %}
+            {% assign pub_date = p.date | date: '%b %-d, %Y' %}
+            {% assign pub_iso = p.date | date: '%Y-%m-%d' %}
+            {% if pub_iso == blank %}
+              {% assign pub_iso = p.name | slice: 0, 10 %}
+              {% assign pub_date = pub_iso %}
+            {% endif %}
+
+            <article class="ap-card{% if cover_url == '' %} is-text-only{% endif %}" data-category="{{ cat_key }}" data-search="{{ p.title | downcase | escape }} {{ excerpt_text | downcase | escape }}">
+              <a class="ap-card-link" href="{{ p.url | relative_url }}">
+                {% if cover_url != '' %}
+                  <div class="ap-card-media">
+                    <img src="{{ cover_url }}" alt="{{ p.title | escape }}" {% if forloop.index > 2 %}loading="lazy" {% endif %}decoding="async" width="640" height="360">
+                  </div>
+                {% endif %}
+                <div class="ap-card-body">
+                  <div class="ap-card-meta-top">
+                    <span class="ap-cat-tag is-{{ cat_key }}">{{ cat_label }}</span>
+                    <time datetime="{{ pub_iso }}">{{ pub_date }}</time>
+                  </div>
+                  <h2 class="ap-card-title">{{ p.title }}</h2>
+                  <p class="ap-card-excerpt">{{ excerpt_text | strip_html | truncate: 185 }}</p>
+                  <div class="ap-card-foot">
+                    <span class="ap-read-time">~{{ read_min }} min read</span>
+                    <span class="ap-card-cta">Read note →</span>
+                  </div>
+                </div>
+              </a>
+            </article>
+          {% endfor %}
+        </div>
+
+        <div class="ap-empty-filter" id="ap-empty-filter" hidden>
+          No matching technical notes found. Try another keyword or switch back to <strong>All</strong>.
+        </div>
+
+        <div class="ap-load-more-wrap" id="ap-load-more-wrap" hidden>
+          <button type="button" class="ap-btn ap-btn-secondary" id="ap-load-more-btn">Load more articles</button>
+        </div>
+      {% else %}
+        <div class="ap-empty-filter">No published articles yet.</div>
+      {% endif %}
+    </section>
+  </main>
+
+  {% include footer.html %}
+  <script src="{{ '/assets/js/aeroprop.js' | relative_url }}?v=20261222" defer></script>
+</body>
+</html>

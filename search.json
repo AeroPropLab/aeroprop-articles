@@ -1,0 +1,48 @@
+---
+layout: null
+---
+[
+{% assign all_posts = site.pages | where_exp: "p", "p.path contains 'posts/'" | sort: "name" | reverse %}
+{% for p in all_posts %}
+  {% assign raw_md = p.content %}
+  {% assign lower_text = p.title | append: ' ' | append: raw_md | downcase %}
+  {% assign cat_key = 'field' %}
+  {% assign cat_label = 'Field Notes' %}
+  {% if lower_text contains 'battery' or lower_text contains 'thermal' or lower_text contains 'cell' or lower_text contains 'charging' %}
+    {% assign cat_key = 'thermal' %}
+    {% assign cat_label = 'Thermal & Battery' %}
+  {% elsif lower_text contains 'propeller' or lower_text contains 'powertrain' or lower_text contains 'motor' or lower_text contains 'esc' %}
+    {% assign cat_key = 'powertrains' %}
+    {% assign cat_label = 'Powertrains' %}
+  {% endif %}
+  {% assign cover_url = '' %}
+  {% if raw_md contains '](' and raw_md contains '![' %}
+    {% assign img_parts = raw_md | split: '![' %}
+    {% if img_parts.size > 1 %}
+      {% assign after_bang = img_parts[1] | split: '](' %}
+      {% if after_bang.size > 1 %}
+        {% assign maybe_url = after_bang[1] | split: ')' | first | strip %}
+        {% if maybe_url contains 'http' %}
+          {% assign cover_url = maybe_url %}
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  {% endif %}
+  {% assign words = raw_md | strip_html | number_of_words %}
+  {% assign read_min = words | divided_by: 210 %}
+  {% if read_min < 2 %}{% assign read_min = 2 %}{% endif %}
+  {% assign clean_excerpt = raw_md | replace: '# ', '' | strip_html | replace: 'Key Takeaways', '' | normalize_whitespace | truncate: 210 %}
+  {% assign pub_date = p.date | date: '%Y-%m-%d' %}
+  {% if pub_date == blank %}{% assign pub_date = p.name | slice: 0, 10 %}{% endif %}
+  {
+    "title": {{ p.title | jsonify }},
+    "url": {{ p.url | relative_url | jsonify }},
+    "date": {{ pub_date | jsonify }},
+    "category": {{ cat_key | jsonify }},
+    "category_label": {{ cat_label | jsonify }},
+    "cover": {{ cover_url | jsonify }},
+    "read_time": {{ read_min }},
+    "excerpt": {{ clean_excerpt | jsonify }}
+  }{% unless forloop.last %},{% endunless %}
+{% endfor %}
+]

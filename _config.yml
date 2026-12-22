@@ -1,1 +1,17 @@
-theme: minima
+title: AeroPropLab Technical Notes
+description: Industrial UAV propulsion, powertrain engineering, and field-tested technical notes.
+url: "https://aeroproplab.github.io"
+baseurl: "/aeroprop-articles"
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+exclude:
+  - README.md
+  - .github
