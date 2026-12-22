@@ -60,7 +60,7 @@
       {% if all_posts.size > 0 %}
         <div class="ap-card-grid" id="ap-card-grid">
           {% for p in all_posts %}
-            {% assign raw_md = p.content %}
+            {% assign raw_html = p.content | markdownify %}
             {% assign title_lc = p.title | downcase %}
             {% assign cat_key = 'field' %}
             {% assign cat_label = 'Field Notes' %}
@@ -73,12 +73,12 @@
             {% endif %}
 
             {% assign cover_url = '' %}
-            {% if raw_md contains '![' and raw_md contains '](' %}
-              {% assign img_parts = raw_md | split: '![' %}
-              {% if img_parts.size > 1 %}
-                {% assign after_bang = img_parts[1] | split: '](' %}
-                {% if after_bang.size > 1 %}
-                  {% assign maybe_url = after_bang[1] | split: ')' | first | strip %}
+            {% if raw_html contains '<img ' and raw_html contains 'src="' %}
+              {% assign img_tags = raw_html | split: '<img ' %}
+              {% if img_tags.size > 1 %}
+                {% assign src_parts = img_tags[1] | split: 'src="' %}
+                {% if src_parts.size > 1 %}
+                  {% assign maybe_url = src_parts[1] | split: '"' | first | strip %}
                   {% if maybe_url contains 'http' %}
                     {% assign cover_url = maybe_url %}
                   {% endif %}
@@ -87,21 +87,23 @@
             {% endif %}
 
             {% assign excerpt_text = '' %}
-            {% assign paras = raw_md | split: '
-' %}
-            {% for para in paras %}
-              {% assign trimmed = para | strip %}
-              {% assign first_ch = trimmed | slice: 0, 1 %}
-              {% if trimmed.size > 90 and first_ch != '#' and first_ch != '!' and first_ch != '*' and first_ch != '>' and first_ch != '|' and first_ch != '`' and first_ch != '-' and first_ch != '[' %}
-                {% assign excerpt_text = trimmed %}
-                {% break %}
+            {% assign p_blocks = raw_html | split: '<p>' %}
+            {% for blk in p_blocks offset: 1 %}
+              {% assign inner = blk | split: '</p>' | first | strip %}
+              {% assign inner_start = inner | slice: 0, 4 %}
+              {% assign plain = inner | strip_html | normalize_whitespace %}
+              {% if plain.size > 90 %}
+                {% unless inner contains '<img' or plain contains 'Field Note' or inner_start == '<em' %}
+                  {% assign excerpt_text = plain %}
+                  {% break %}
+                {% endunless %}
               {% endif %}
             {% endfor %}
             {% if excerpt_text == blank %}
-              {% assign excerpt_text = p.description | default: 'Engineering field note covering industrial UAV propulsion design, testing margins, and operational reliability.' %}
+              {% assign excerpt_text = raw_html | strip_html | normalize_whitespace | replace: p.title, '' | truncate: 185 %}
             {% endif %}
 
-            {% assign words = raw_md | strip_html | number_of_words %}
+            {% assign words = raw_html | strip_html | number_of_words %}
             {% assign read_min = words | divided_by: 210 %}
             {% if read_min < 2 %}{% assign read_min = 2 %}{% endif %}
             {% assign pub_date = p.date | date: '%b %-d, %Y' %}
